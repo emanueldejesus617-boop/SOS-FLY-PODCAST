@@ -1,0 +1,8 @@
+{
+  "name": "SOS FLY",
+  "description": "Plataforma digital de recepção, análise e gestão de pedidos de ajuda associada ao projecto solidário SOS Fly do Fly Podcast.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

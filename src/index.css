@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+:root {
+  /* Configurable Fly Podcast / SOS FLY Visual Identity Tokens */
+  --fly-bg: #FAFAFA;
+  --fly-surface: #FFFFFF;
+  --fly-surface-muted: #F4F4F5;
+  --fly-ink: #0B0B0D;
+  --fly-ink-muted: #52525B;
+  --fly-border: #E4E4E7;
+  --fly-studio-dark: #0B0B0D;
+  --fly-studio-surface: #141418;
+  --fly-accent: #C81E1E;
+  --fly-accent-hover: #991B1B;
+  --fly-accent-soft: #FEF2F2;
+  --fly-font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --fly-font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --fly-font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--fly-font-body);
+    background-color: var(--fly-bg);
+    color: var(--fly-ink);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--fly-font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--fly-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

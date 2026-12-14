@@ -1,0 +1,373 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() && request.auth.token.email == 'emanueldejesus617@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAuthorizedStaff() {
+      return isBootstrappedOwner() || (
+        isSignedIn() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role in ['admin', 'analyst', 'viewer']
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isSignedIn() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role == 'admin'
+      );
+    }
+
+    function isAnalystOrAdmin() {
+      return isBootstrappedOwner() || (
+        isSignedIn() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role in ['admin', 'analyst']
+      );
+    }
+
+    function emailSlugFromToken() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validators
+    // -------------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 180
+        && data.role in ['admin', 'analyst', 'viewer']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhitelist(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 180
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.role in ['admin', 'analyst', 'viewer']
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHelpRequest(data) {
+      return data.keys().hasAll([
+          'referenceCode', 'fullName', 'age', 'phone', 'province', 'municipality',
+          'neighborhood', 'category', 'title', 'description', 'requestedHelp',
+          'affectedPeople', 'urgency', 'status', 'contactConsent', 'privacyConsent',
+          'publicityConsent', 'guardianConsent', 'attachmentCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceCode', 'fullName', 'age', 'phone', 'whatsapp', 'province',
+          'municipality', 'neighborhood', 'locality', 'category', 'title', 'description',
+          'requestedHelp', 'affectedPeople', 'urgency', 'estimatedValue',
+          'additionalInformation', 'alternativeContact', 'status', 'contactConsent',
+          'privacyConsent', 'publicityConsent', 'guardianConsent', 'guardianName',
+          'assignedTo', 'assignedToName', 'attachmentCount', 'createdAt', 'updatedAt'
+        ])
+        && data.referenceCode is string && data.referenceCode.size() <= 24 && data.referenceCode.matches('^SOS-[0-9]{4}-[A-Z0-9]{6}$')
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160
+        && data.age is int && data.age >= 0 && data.age <= 120
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && isOptionalString(data, 'whatsapp', 30)
+        && data.province is string && data.province.size() >= 2 && data.province.size() <= 80
+        && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 100
+        && data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 100
+        && isOptionalString(data, 'locality', 200)
+        && data.category in ['Saúde', 'Alimentação', 'Habitação', 'Educação', 'Apoio familiar', 'Situações de vulnerabilidade', 'Necessidades especiais', 'Outros']
+        && data.title is string && data.title.size() >= 5 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 20 && data.description.size() <= 4000
+        && data.requestedHelp is string && data.requestedHelp.size() >= 5 && data.requestedHelp.size() <= 1000
+        && data.affectedPeople is int && data.affectedPeople >= 1 && data.affectedPeople <= 500
+        && data.urgency in ['Normal', 'Importante', 'Urgente']
+        && isOptionalString(data, 'estimatedValue', 100)
+        && isOptionalString(data, 'additionalInformation', 2000)
+        && isOptionalString(data, 'alternativeContact', 160)
+        && data.status in ['Novo', 'Em análise', 'Em verificação', 'Informação adicional solicitada', 'Seleccionado para o programa', 'Não seleccionado', 'Arquivado']
+        && data.contactConsent is bool && data.contactConsent == true
+        && data.privacyConsent is bool && data.privacyConsent == true
+        && data.publicityConsent is bool
+        && data.guardianConsent is bool
+        && (data.age >= 18 || (data.guardianConsent == true && ('guardianName' in data) && data.guardianName is string && data.guardianName.size() >= 2 && data.guardianName.size() <= 160))
+        && isOptionalString(data, 'guardianName', 160)
+        && isOptionalString(data, 'assignedTo', 128)
+        && isOptionalString(data, 'assignedToName', 120)
+        && data.attachmentCount is int && data.attachmentCount >= 0 && data.attachmentCount <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttachment(data, requestId) {
+      return data.keys().hasAll(['requestId', 'fileName', 'fileType', 'fileSize', 'storagePath', 'uploadedAt'])
+        && data.keys().hasOnly(['requestId', 'fileName', 'fileType', 'fileSize', 'storagePath', 'uploadedAt'])
+        && data.requestId == requestId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.fileType is string && data.fileType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+        && data.fileSize is int && data.fileSize > 0 && data.fileSize <= 5242880
+        && data.storagePath is string && data.storagePath.size() >= 5 && data.storagePath.size() <= 255
+        && data.uploadedAt is timestamp;
+    }
+
+    function isValidInternalNote(data, requestId) {
+      return data.keys().hasAll(['requestId', 'userId', 'userName', 'note', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'userName', 'note', 'createdAt'])
+        && data.requestId == requestId
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.note is string && data.note.size() >= 2 && data.note.size() <= 3000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactLog(data, requestId) {
+      return data.keys().hasAll(['requestId', 'userId', 'userName', 'contactMethod', 'contactDate', 'description', 'result', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'userName', 'contactMethod', 'contactDate', 'description', 'result', 'createdAt'])
+        && data.requestId == requestId
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.contactMethod in ['Telefone', 'WhatsApp', 'Presencial', 'E-mail', 'Outro']
+        && data.contactDate is string && data.contactDate.size() >= 4 && data.contactDate.size() <= 40
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 2000
+        && data.result is string && data.result.size() >= 2 && data.result.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStatusHistory(data, requestId) {
+      return data.keys().hasAll(['requestId', 'userId', 'userName', 'previousStatus', 'newStatus', 'changedAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'userName', 'previousStatus', 'newStatus', 'reason', 'changedAt'])
+        && data.requestId == requestId
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.previousStatus in ['Novo', 'Em análise', 'Em verificação', 'Informação adicional solicitada', 'Seleccionado para o programa', 'Não seleccionado', 'Arquivado']
+        && data.newStatus in ['Novo', 'Em análise', 'Em verificação', 'Informação adicional solicitada', 'Seleccionado para o programa', 'Não seleccionado', 'Arquivado']
+        && isOptionalString(data, 'reason', 500)
+        && data.changedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['userId', 'userName', 'action', 'entityType', 'entityId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'userName', 'action', 'entityType', 'entityId', 'details', 'createdAt'])
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 120
+        && data.entityType is string && data.entityType.size() >= 2 && data.entityType.size() <= 60
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && isOptionalString(data, 'details', 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['brandName', 'accentColor', 'surfaceTone', 'acceptingRequests', 'retentionDays', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['brandName', 'accentColor', 'surfaceTone', 'officialEmail', 'officialPhone', 'instagramHandle', 'acceptingRequests', 'retentionDays', 'updatedBy', 'updatedAt'])
+        && data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 60
+        && data.accentColor is string && data.accentColor.matches('^#[0-9A-Fa-f]{6}$')
+        && data.surfaceTone in ['studio-dark', 'editorial-light']
+        && isOptionalString(data, 'officialEmail', 180)
+        && isOptionalString(data, 'officialPhone', 40)
+        && isOptionalString(data, 'instagramHandle', 80)
+        && data.acceptingRequests is bool
+        && data.retentionDays is int && data.retentionDays >= 30 && data.retentionDays <= 3650
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        (isSignedIn() && request.auth.uid == userId) ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedOwner() && request.auth.uid == userId && incoming().role == 'admin' && incoming().active == true) ||
+          (
+            request.auth.uid == userId &&
+            exists(/databases/$(database)/documents/staff_whitelist/$(emailSlugFromToken())) &&
+            get(/databases/$(database)/documents/staff_whitelist/$(emailSlugFromToken())).data.active == true &&
+            incoming().role == get(/databases/$(database)/documents/staff_whitelist/$(emailSlugFromToken())).data.role &&
+            incoming().active == true &&
+            incoming().email == request.auth.token.email
+          ) ||
+          isAdmin()
+        );
+      allow update: if isValidId(userId) && isAdmin() && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (userId != request.auth.uid || (incoming().role == 'admin' && incoming().active == true))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /staff_whitelist/{emailSlug} {
+      allow get: if isValidId(emailSlug) && (
+        isAdmin() ||
+        (isSignedIn() && emailSlug == emailSlugFromToken())
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(emailSlug) && isAdmin() && isValidWhitelist(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(emailSlug) && isAdmin() && isValidWhitelist(incoming())
+        && incoming().email == existing().email
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidId(emailSlug) && isAdmin();
+    }
+
+    match /requests/{requestId} {
+      // Strictly confidential: only authorized staff can read/list requests
+      allow get: if isValidId(requestId) && isAuthorizedStaff();
+      allow list: if isAuthorizedStaff();
+
+      // Public intake: strictly validated initial state ('Novo'), no assigned owner, server timestamps
+      allow create: if isValidId(requestId) && isValidHelpRequest(incoming())
+        && incoming().status == 'Novo'
+        && (!('assignedTo' in incoming()) || incoming().assignedTo == '')
+        && (!('assignedToName' in incoming()) || incoming().assignedToName == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Staff status / assignment workflow only (Analysts and Admins)
+      allow update: if isValidId(requestId) && isAnalystOrAdmin() && isValidHelpRequest(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().fullName == existing().fullName
+        && incoming().phone == existing().phone
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedToName', 'urgency', 'updatedAt'])) ||
+          (isAnalystOrAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'assignedToName', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      match /attachments/{attachmentId} {
+        allow get: if isValidId(requestId) && isValidId(attachmentId) && isAuthorizedStaff();
+        allow list: if isAuthorizedStaff();
+        allow create: if isValidId(requestId) && isValidId(attachmentId)
+          && isValidAttachment(incoming(), requestId)
+          && incoming().uploadedAt == request.time
+          && (
+            (isAnalystOrAdmin() && exists(/databases/$(database)/documents/requests/$(requestId))) ||
+            (!exists(/databases/$(database)/documents/requests/$(requestId)) && existsAfter(/databases/$(database)/documents/requests/$(requestId)))
+          );
+        allow update, delete: if false;
+      }
+
+      match /internal_notes/{noteId} {
+        allow get: if isValidId(requestId) && isValidId(noteId) && isAuthorizedStaff();
+        allow list: if isAuthorizedStaff();
+        allow create: if isValidId(requestId) && isValidId(noteId)
+          && isAnalystOrAdmin()
+          && isValidInternalNote(incoming(), requestId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/requests/$(requestId));
+        allow update, delete: if false;
+      }
+
+      match /contact_logs/{logId} {
+        allow get: if isValidId(requestId) && isValidId(logId) && isAuthorizedStaff();
+        allow list: if isAuthorizedStaff();
+        allow create: if isValidId(requestId) && isValidId(logId)
+          && isAnalystOrAdmin()
+          && isValidContactLog(incoming(), requestId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/requests/$(requestId));
+        allow update, delete: if false;
+      }
+
+      match /status_history/{historyId} {
+        allow get: if isValidId(requestId) && isValidId(historyId) && isAuthorizedStaff();
+        allow list: if isAuthorizedStaff();
+        allow create: if isValidId(requestId) && isValidId(historyId)
+          && isAnalystOrAdmin()
+          && isValidStatusHistory(incoming(), requestId)
+          && incoming().changedAt == request.time
+          && exists(/databases/$(database)/documents/requests/$(requestId));
+        allow update, delete: if false;
+      }
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAnalystOrAdmin()
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /settings/{settingId} {
+      // Public site reads public theme/contact settings (contains zero PII)
+      allow get: if isValidId(settingId) && settingId == 'public_config';
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && settingId == 'public_config'
+        && isAdmin() && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

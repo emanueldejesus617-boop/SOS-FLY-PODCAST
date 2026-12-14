@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Utilizador administrativo autorizado da equipa SOS FLY.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["admin", "analyst", "viewer"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "StaffWhitelist": {
+      "title": "StaffWhitelist",
+      "description": "Convite e autorização prévia de contas administrativas por e-mail.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "analyst", "viewer"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "HelpRequest": {
+      "title": "HelpRequest",
+      "description": "Pedido de ajuda submetido através da plataforma pública SOS FLY.",
+      "type": "object",
+      "properties": {
+        "referenceCode": { "type": "string", "pattern": "^SOS-[0-9]{4}-[A-Z0-9]{6}$", "maxLength": 20 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "age": { "type": "integer" },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "province": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "municipality": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "neighborhood": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "locality": { "type": "string", "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["Saúde", "Alimentação", "Habitação", "Educação", "Apoio familiar", "Situações de vulnerabilidade", "Necessidades especiais", "Outros"]
+        },
+        "title": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 20, "maxLength": 4000 },
+        "requestedHelp": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "affectedPeople": { "type": "integer" },
+        "urgency": { "type": "string", "enum": ["Normal", "Importante", "Urgente"] },
+        "estimatedValue": { "type": "string", "maxLength": 100 },
+        "additionalInformation": { "type": "string", "maxLength": 2000 },
+        "alternativeContact": { "type": "string", "maxLength": 160 },
+        "status": {
+          "type": "string",
+          "enum": ["Novo", "Em análise", "Em verificação", "Informação adicional solicitada", "Seleccionado para o programa", "Não seleccionado", "Arquivado"]
+        },
+        "contactConsent": { "type": "boolean" },
+        "privacyConsent": { "type": "boolean" },
+        "publicityConsent": { "type": "boolean" },
+        "guardianConsent": { "type": "boolean" },
+        "guardianName": { "type": "string", "maxLength": 160 },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "attachmentCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "referenceCode", "fullName", "age", "phone", "province", "municipality", "neighborhood",
+        "category", "title", "description", "requestedHelp", "affectedPeople", "urgency",
+        "status", "contactConsent", "privacyConsent", "publicityConsent", "guardianConsent",
+        "attachmentCount", "createdAt", "updatedAt"
+      ]
+    },
+    "RequestAttachment": {
+      "title": "RequestAttachment",
+      "description": "Metadados de ficheiro privado associado a um pedido de ajuda.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileType": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "fileSize": { "type": "integer" },
+        "storagePath": { "type": "string", "minLength": 5, "maxLength": 255 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "fileName", "fileType", "fileSize", "storagePath", "uploadedAt"]
+    },
+    "InternalNote": {
+      "title": "InternalNote",
+      "description": "Observação interna privada registada pela equipa de análise.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "note": { "type": "string", "minLength": 2, "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "userName", "note", "createdAt"]
+    },
+    "ContactLog": {
+      "title": "ContactLog",
+      "description": "Registo de contacto realizado pela equipa com o candidato.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactMethod": { "type": "string", "enum": ["Telefone", "WhatsApp", "Presencial", "E-mail", "Outro"] },
+        "contactDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "result": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "userName", "contactMethod", "contactDate", "description", "result", "createdAt"]
+    },
+    "StatusHistory": {
+      "title": "StatusHistory",
+      "description": "Histórico de alterações de estado de um pedido.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "previousStatus": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "newStatus": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "changedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "userName", "previousStatus", "newStatus", "changedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Registo de auditoria administrativa da plataforma.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "action", "entityType", "entityId", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Configurações visuais e institucionais do SOS FLY.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "accentColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "maxLength": 7 },
+        "surfaceTone": { "type": "string", "enum": ["studio-dark", "editorial-light"] },
+        "officialEmail": { "type": "string", "maxLength": 180 },
+        "officialPhone": { "type": "string", "maxLength": 40 },
+        "instagramHandle": { "type": "string", "maxLength": 80 },
+        "acceptingRequests": { "type": "boolean" },
+        "retentionDays": { "type": "integer" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "accentColor", "surfaceTone", "acceptingRequests", "retentionDays", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Perfis dos utilizadores administrativos autorizados."
+    },
+    "/staff_whitelist/{emailSlug}": {
+      "schema": { "$ref": "#/entities/StaffWhitelist" },
+      "description": "Lista de e-mails pré-autorizados pelo administrador principal."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/HelpRequest" },
+      "description": "Pedidos de ajuda submetidos pelo público e geridos pela equipa."
+    },
+    "/requests/{requestId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/RequestAttachment" },
+      "description": "Metadados privados dos ficheiros anexados ao pedido."
+    },
+    "/requests/{requestId}/internal_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/InternalNote" },
+      "description": "Observações internas confidenciais sobre um pedido."
+    },
+    "/requests/{requestId}/contact_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ContactLog" },
+      "description": "Registo de contactos realizados com o candidato."
+    },
+    "/requests/{requestId}/status_history/{historyId}": {
+      "schema": { "$ref": "#/entities/StatusHistory" },
+      "description": "Histórico cronológico de alterações de estado do pedido."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Registo de auditoria de acções administrativas."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Configurações institucionais e visuais configuráveis."
+    }
+  }
+}
